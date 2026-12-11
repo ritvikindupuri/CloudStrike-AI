@@ -12,10 +12,11 @@ export const ai = genkit({
   ],
   // The model to use for generation.
   model: 'googleai/gemini-1.5-flash',
-  // Log all AI activity to the console.
-  logLevel: 'debug',
-  // Use a file-based storage for development.
-  // In a production environment, you would use a different storage solution.
-  flowStateStore: 'file',
-  traceStore: 'file',
+  // 'debug' logs full prompts and model output, which can contain user-supplied
+  // data. Keep production logging at 'warn' to avoid writing sensitive input to
+  // logs. See docs/SECURITY_FIXES.md.
+  logLevel: 'warn',
+  // Flow state and traces default to in-memory storage. The previous
+  // `flowStateStore: 'file'` / `traceStore: 'file'` settings wrote prompt and
+  // trace data to local disk, which is unsafe on shared or serverless hosts.
 });
