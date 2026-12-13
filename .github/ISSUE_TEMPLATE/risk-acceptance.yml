@@ -1,0 +1,47 @@
+name: Risk acceptance
+description: Request a time-boxed exception for a security finding
+title: "[Risk acceptance] "
+labels: ["risk-accepted", "security"]
+body:
+  - type: input
+    id: finding
+    attributes:
+      label: Finding or scan result
+      description: Link the alert, issue, or SARIF result.
+    validations:
+      required: true
+  - type: dropdown
+    id: severity
+    attributes:
+      label: Severity
+      options: [Critical, High, Medium, Low]
+    validations:
+      required: true
+  - type: textarea
+    id: justification
+    attributes:
+      label: Why it cannot be fixed now
+      description: Business or technical reason, and what makes exploitation unlikely.
+    validations:
+      required: true
+  - type: textarea
+    id: compensating
+    attributes:
+      label: Compensating control
+      description: What reduces the risk while the exception is open.
+    validations:
+      required: true
+  - type: input
+    id: expires
+    attributes:
+      label: Expiry date (max 90 days)
+      placeholder: YYYY-MM-DD
+    validations:
+      required: true
+  - type: input
+    id: approver
+    attributes:
+      label: Approver
+      description: AppSec lead or owner who accepts the risk.
+    validations:
+      required: true

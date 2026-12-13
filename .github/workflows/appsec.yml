@@ -1,0 +1,97 @@
+name: AppSec gates
+
+on:
+  pull_request:
+  push:
+    branches: [main, master]
+  schedule:
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  security-events: write
+  pull-requests: write
+  actions: read
+
+concurrency:
+  group: appsec-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+# Rollout switch: set repository variable APPSEC_ENFORCE=true to make the
+# remaining gates blocking. Secrets always block. Unset means monitor mode.
+env:
+  APPSEC_ENFORCE: ${{ vars.APPSEC_ENFORCE || 'false' }}
+
+jobs:
+  secrets:
+    name: Secret scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      # GITLEAKS_LICENSE is only required for organization-owned repos.
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_LICENSE: ${{ secrets.GITLEAKS_LICENSE }}
+
+  sast:
+    name: Semgrep
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run Semgrep
+        continue-on-error: ${{ vars.APPSEC_ENFORCE != 'true' }}
+        run: |
+          docker run --rm -v "$PWD:/src" -w /src returntocorp/semgrep:latest \
+            semgrep scan --config p/ci --config p/owasp-top-ten \
+            --severity ERROR --error --metrics=off
+
+  deps:
+    name: Dependency audit and SBOM
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install
+        run: |
+          if [ -f package-lock.json ]; then npm ci --ignore-scripts; else npm install --ignore-scripts; fi
+      - name: Audit production dependencies
+        continue-on-error: ${{ vars.APPSEC_ENFORCE != 'true' }}
+        run: npm audit --audit-level=high --omit=dev
+      - name: SBOM
+        uses: anchore/sbom-action@v0
+        with:
+          path: .
+          format: spdx-json
+          artifact-name: sbom-${{ github.sha }}.spdx.json
+
+  config:
+    name: IaC and container scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Misconfiguration scan
+        continue-on-error: ${{ vars.APPSEC_ENFORCE != 'true' }}
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          scan-type: config
+          scan-ref: .
+          severity: HIGH,CRITICAL
+          exit-code: "1"
+          ignore-unfixed: true
+      - name: Filesystem vulnerability scan
+        if: hashFiles('**/Dockerfile') != ''
+        continue-on-error: ${{ vars.APPSEC_ENFORCE != 'true' }}
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln
+          severity: HIGH,CRITICAL
+          exit-code: "1"
+          ignore-unfixed: true
