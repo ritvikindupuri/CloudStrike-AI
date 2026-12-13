@@ -1,0 +1,8 @@
+# Default owner. Replace with the actual app owner and security reviewers.
+* @ritvikindupuri
+
+# Security-sensitive paths need AppSec review.
+/.github/ @ritvikindupuri
+SECURITY.md @ritvikindupuri
+/supabase/ @ritvikindupuri
+/src/app/api/ @ritvikindupuri
